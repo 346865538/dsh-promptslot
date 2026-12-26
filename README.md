@@ -29,9 +29,13 @@
 
 ## 安装
 
-在 DSH 中打开 **Plugins** → **Add plugin**，选择本仓库的目录即可。
+```bash
+git clone https://github.com/346865538/dsh-promptslot.git
+```
 
-要求 DSH `0.3.0-rc.4` 或更高版本。
+在 DSH 中打开 **Plugins** → **Add plugin**，选择克隆下来的 `dsh-promptslot` 目录即可。
+
+要求 DSH `0.3.0-rc.4` 或更高版本。无需安装依赖。
 
 ## 限制
 
@@ -77,9 +81,13 @@ Every new session means retyping the same prompts: your go-to persona, coding co
 
 ### Install
 
-In DSH, open **Plugins** → **Add plugin** and select this repository's directory.
+```bash
+git clone https://github.com/346865538/dsh-promptslot.git
+```
 
-Requires DSH `0.3.0-rc.4` or later.
+In DSH, open **Plugins** → **Add plugin** and select the cloned `dsh-promptslot` directory.
+
+Requires DSH `0.3.0-rc.4` or later. No dependencies to install.
 
 ### Limits
 
