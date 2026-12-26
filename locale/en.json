@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Prompt slot",
+    "description": "Adds a `prompt` chip to the composer tool row. Save, delete, and drag-reorder prompts, or press 1–9 to insert the first nine directly into the current composer draft without sending. Prompts live in the DSH host `promptslot` storage domain ($DSH_HOME/storages/promptslot.json), shared across browsers and sessions, up to 100 prompts of 20,000 characters each; legacy browser-local prompts are imported once.",
+    "detail": "docs/DETAIL.md"
+  }
+}

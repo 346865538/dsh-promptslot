@@ -1,0 +1,18 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Dependencies (the plugin has none; kept for local experiments)
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / tooling
+.idea/
+.vscode/
+*.swp
+
+# Local test scratch files
+test/_*

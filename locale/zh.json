@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "暂存提示词",
+    "description": "在对话框工具行添加 `prompt` 按钮，可新增、删除、拖拽排序常用提示词，或按 1–9 将前 9 条直接插入当前会话输入框（不自动发送）。提示词保存在 DSH 宿主的 `promptslot` 存储领域（$DSH_HOME/storages/promptslot.json），跨浏览器与会话共享；最多 100 条、每条 20,000 字符，并自动迁移旧版浏览器本地数据。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}
