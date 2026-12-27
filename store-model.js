@@ -69,15 +69,19 @@ export function parseLegacyRecord(raw, key) {
  * Stable display order.
  *
  * Records with an explicit `order` sort by it, ascending. Records without one
- * (legacy entries not yet through `importItems`) sort as if they had an order
- * of `MAX_SAFE_INTEGER - createdAt`, i.e. newest first and after every
- * explicitly ordered record. Ties fall back to newest-first, then by id.
+ * (legacy entries not yet through `importItems`) come after every explicitly
+ * ordered record, sorted oldest-first by `createdAt`. Ties fall back to
+ * oldest-first by `createdAt`, then by id.
  */
 export function sortItems(items) {
   return items.slice().sort((a, b) => {
-    const ao = a.order !== null ? a.order : Number.MAX_SAFE_INTEGER - a.createdAt;
-    const bo = b.order !== null ? b.order : Number.MAX_SAFE_INTEGER - b.createdAt;
-    return (ao - bo) || (b.createdAt - a.createdAt) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+    const ao = a.order !== null ? a.order : null;
+    const bo = b.order !== null ? b.order : null;
+    const byOrder = ao !== null && bo !== null ? ao - bo
+      : ao !== null ? -1
+        : bo !== null ? 1
+          : 0;
+    return byOrder || (a.createdAt - b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   });
 }
 
@@ -109,14 +113,14 @@ export function createPromptLogic(table) {
     for (let attempt = 0; attempt < 10 && table.get(id) !== undefined; attempt += 1) id = newId();
     if (table.get(id) !== undefined) return { error: 'write-failed' };
     // `createdAt` is monotonically increasing even when two prompts are added in
-    // the same millisecond, so newest-first is a stable total order.
+    // the same millisecond, so chronological order is a stable total order.
     const newest = current.reduce((acc, item) => Math.max(acc, item.createdAt), 0);
     const createdAt = options.createdAt !== undefined
       ? options.createdAt
       : Math.max(Date.now(), newest + 1);
-    // New prompts go to the top: one step below the current smallest `order`.
-    const minOrder = current.reduce((acc, item) => Math.min(acc, item.order), 0);
-    const item = { id, text, createdAt, order: minOrder - 1 };
+    // New prompts append to the end: one step above the current largest `order`.
+    const maxOrder = current.reduce((acc, item) => Math.max(acc, item.order), -1);
+    const item = { id, text, createdAt, order: maxOrder + 1 };
     await table.put(id, item);
     return { item };
   }
@@ -158,7 +162,7 @@ export function createPromptLogic(table) {
    * If the domain already holds prompts, the import is a no-op and the current
    * list is returned unchanged; this protects a library that was populated from
    * another browser. Invalid or duplicate entries are skipped individually,
-   * and the accepted set is stored newest-first with compact `order` values.
+    * and the accepted set is stored oldest-first with compact `order` values.
    */
   async function importItems(entries) {
     if (!Array.isArray(entries)) return { error: 'invalid-order' };
@@ -178,7 +182,7 @@ export function createPromptLogic(table) {
         id,
         text: raw.text,
         createdAt: raw.createdAt,
-        order: typeof raw.order === 'number' && Number.isFinite(raw.order) ? raw.order : -raw.createdAt,
+        order: typeof raw.order === 'number' && Number.isFinite(raw.order) ? raw.order : raw.createdAt,
       });
     }
     const sorted = sortItems(accepted);

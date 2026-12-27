@@ -30,14 +30,14 @@ test('recordSchema validates every durable field', () => {
   }
 });
 
-test('add preserves exact text, lists newest first, and rejects invalid input', async () => {
+test('add preserves exact text, appends to the end, and rejects invalid input', async () => {
   const logic = createPromptLogic(createTable());
   const first = await logic.add('  first line\n  second line  ', { createdAt: 10 });
   const second = await logic.add('second prompt', { createdAt: 20 });
   assert.equal(first.error, undefined);
   assert.equal(second.error, undefined);
   assert.notEqual(first.item.id, second.item.id);
-  assert.deepEqual(plain(logic.list().map(item => item.text)), ['second prompt', '  first line\n  second line  ']);
+  assert.deepEqual(plain(logic.list().map(item => item.text)), ['  first line\n  second line  ', 'second prompt']);
   assert.equal((await logic.add('')).error, 'empty');
   assert.equal((await logic.add(' \n\t ')).error, 'empty');
   assert.equal((await logic.add(123)).error, 'empty');
@@ -61,18 +61,18 @@ test('add enforces the item limit and remove frees a slot', async () => {
   assert.equal((await logic.add('now fits')).error, undefined);
 });
 
-test('reorder persists display order and new prompts go to the top', async () => {
+test('reorder persists display order and new prompts append to the end', async () => {
   const logic = createPromptLogic(createTable());
   const a = await logic.add('a', { createdAt: 1 });
   const b = await logic.add('b', { createdAt: 2 });
   const c = await logic.add('c', { createdAt: 3 });
-  assert.deepEqual(plain(logic.list().map(item => item.text)), ['c', 'b', 'a']);
+  assert.deepEqual(plain(logic.list().map(item => item.text)), ['a', 'b', 'c']);
 
   assert.equal((await logic.reorder([a.item.id, c.item.id, b.item.id])).ok, true);
   assert.deepEqual(plain(logic.list().map(item => item.text)), ['a', 'c', 'b']);
 
   await logic.add('d', { createdAt: 4 });
-  assert.deepEqual(plain(logic.list().map(item => item.text)), ['d', 'a', 'c', 'b']);
+  assert.deepEqual(plain(logic.list().map(item => item.text)), ['a', 'c', 'b', 'd']);
 });
 
 test('reorder rejects invalid permutations without changing state', async () => {
@@ -96,14 +96,14 @@ test('importItems migrates legacy entries once, skipping invalid ones', async ()
     { id: 'dup', text: 'x'.repeat(MAX_LENGTH + 1), createdAt: 40 },
     { id: 'old1', text: 'duplicate id', createdAt: 50 },
   ]);
-  assert.deepEqual(plain(imported.items.map(item => item.text)), ['newer', 'older']);
-  assert.deepEqual(plain(logic.list().map(item => item.text)), ['newer', 'older']);
-
-  assert.equal((await logic.reorder(['old1', 'old2'])).ok, true);
+  assert.deepEqual(plain(imported.items.map(item => item.text)), ['older', 'newer']);
   assert.deepEqual(plain(logic.list().map(item => item.text)), ['older', 'newer']);
+
+  assert.equal((await logic.reorder(['old2', 'old1'])).ok, true);
+  assert.deepEqual(plain(logic.list().map(item => item.text)), ['newer', 'older']);
   // A later import is a no-op; it must not reset the user's chosen order.
   assert.equal((await logic.importItems([{ id: 'other', text: 'other', createdAt: 99 }])).items.length, 2);
-  assert.deepEqual(plain(logic.list().map(item => item.text)), ['older', 'newer']);
+  assert.deepEqual(plain(logic.list().map(item => item.text)), ['newer', 'older']);
 });
 
 test('parseLegacyRecord and sortItems handle old records without order', () => {
@@ -121,5 +121,5 @@ test('parseLegacyRecord and sortItems handle old records without order', () => {
     { id: 'c', text: 'c', createdAt: 30, order: 2 },
     { id: 'd', text: 'd', createdAt: 1, order: 1 },
   ]);
-  assert.deepEqual(plain(sorted.map(item => item.id)), ['d', 'c', 'b', 'a']);
+  assert.deepEqual(plain(sorted.map(item => item.id)), ['d', 'c', 'a', 'b']);
 });
