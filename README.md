@@ -30,10 +30,10 @@
 ## 安装
 
 ```bash
-git clone https://github.com/346865538/dsh-promptslot.git
+dsh plugin add dsh-promptslot
 ```
 
-在 DSH 中打开 **Plugins** → **Add plugin**，选择克隆下来的 `dsh-promptslot` 目录即可。
+要装进指定的 profile，加上 `--profile <名称>`；profile 不存在也没关系，首次使用会自动初始化。
 
 要求 DSH `0.3.0-rc.4` 或更高版本。无需安装依赖。
 
@@ -82,10 +82,10 @@ Every new session means retyping the same prompts: your go-to persona, coding co
 ### Install
 
 ```bash
-git clone https://github.com/346865538/dsh-promptslot.git
+dsh plugin add dsh-promptslot
 ```
 
-In DSH, open **Plugins** → **Add plugin** and select the cloned `dsh-promptslot` directory.
+To install into a specific profile, add `--profile <name>`; the profile is initialized automatically on first use if it does not exist yet.
 
 Requires DSH `0.3.0-rc.4` or later. No dependencies to install.
 
