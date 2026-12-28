@@ -230,3 +230,48 @@ test('the delete button asks for confirmation before deleting', () => {
   const confirming = harness.render();
   assert.equal(elementsWithClass(confirming, 'ps-confirm').length, 1, 'confirmation row replaces the button');
 });
+
+test('clicking edit opens the form prefilled with the prompt text', () => {
+  const harness = createHarness();
+  openPanel(harness);
+  harness.state.values[0] = { items: [{ id: 'a', text: 'p1', createdAt: 1, order: 0 }], error: null };
+  let tree = harness.render();
+
+  const edit = elementsWithClass(tree, 'ps-edit');
+  assert.equal(edit.length, 1, 'an edit button is rendered for each row');
+  edit[0].props.onClick();
+
+  tree = harness.render();
+  const textareas = elementsWithClass(tree, 'ps-textarea');
+  assert.equal(textareas.length, 1, 'the edit form opens');
+  assert.equal(textareas[0].props.value, 'p1', 'textarea is prefilled with the prompt text');
+  assert.equal(textareas[0].props['aria-label'], 'editTitle');
+});
+
+test('closing the panel keeps an in-progress draft and reopening restores the form', () => {
+  const harness = createHarness();
+  openPanel(harness);
+
+  // Open the add form and type a draft.
+  let tree = harness.render();
+  elementsWithClass(tree, 'ps-add')[0].props.onClick();
+  tree = harness.render();
+  const input = elementsWithClass(tree, 'ps-textarea')[0];
+  input.props.onChange({ target: { value: 'work in progress' } });
+  tree = harness.render();
+  assert.equal(elementsWithClass(tree, 'ps-textarea')[0].props.value, 'work in progress');
+
+  // Close via the trigger while the panel is open (close(false)).
+  elementsWithClass(tree, 'ps-trigger')[0].props.onClick();
+  harness.render();
+
+  // Reopen: the form and draft must survive (open no longer resets formOpen).
+  const closed = harness.render();
+  elementsWithClass(closed, 'ps-trigger')[0].props.onClick();
+  harness.render();
+  const reopened = harness.render();
+
+  const textareas = elementsWithClass(reopened, 'ps-textarea');
+  assert.equal(textareas.length, 1, 'the form stays open after close/reopen');
+  assert.equal(textareas[0].props.value, 'work in progress', 'the draft is preserved');
+});

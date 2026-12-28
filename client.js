@@ -73,9 +73,12 @@
     empty: '还没有暂存的提示词。点击下方「新增提示词」保存常用提示词。',
     add: '新增提示词',
     addTitle: '新增提示词',
+    editTitle: '编辑提示词',
     placeholder: '输入要暂存的提示词，支持多行…',
     save: '保存',
+    saveChanges: '保存修改',
     cancel: '取消',
+    edit: '编辑',
     delete: '删除',
     deleteConfirm: '确认删除',
     deleteHint: '再次确认删除这条提示词',
@@ -103,9 +106,12 @@
     empty: 'No saved prompts yet. Choose "Add prompt" below to keep one handy.',
     add: 'Add prompt',
     addTitle: 'Add a prompt',
+    editTitle: 'Edit prompt',
     placeholder: 'Write the prompt to save; line breaks are kept…',
     save: 'Save',
+    saveChanges: 'Save changes',
     cancel: 'Cancel',
+    edit: 'Edit',
     delete: 'Delete',
     deleteConfirm: 'Confirm delete',
     deleteHint: 'Confirm deleting this prompt',
@@ -223,6 +229,7 @@
     descriptors: [
       makeDescriptor('list', [], C_ITEMS),
       makeDescriptor('add', [param('text', C_STRING)], C_RESULT),
+      makeDescriptor('updatePrompt', [param('id', C_STRING), param('text', C_STRING)], C_RESULT),
       makeDescriptor('deletePrompt', [param('id', C_STRING)], C_RESULT),
       makeDescriptor('reorder', [param('ids', C_ENTRIES)], C_RESULT),
       makeDescriptor('importItems', [param('entries', C_ENTRIES)], C_ITEMS),
@@ -271,6 +278,14 @@
       return { status: 'ok', item: result.value.item };
     }
 
+    async function update(id, text) {
+      const result = await call('updatePrompt', id, text);
+      if (result.status !== 'ok') return { status: 'error', code: result.code };
+      if (result.value.error) return { status: 'error', code: result.value.error };
+      if (!result.value.item) return { status: 'error', code: 'remote-unavailable' };
+      return { status: 'ok', item: result.value.item };
+    }
+
     async function remove(id) {
       const result = await call('deletePrompt', id);
       if (result.status !== 'ok') return { status: 'error', code: result.code };
@@ -285,7 +300,7 @@
       return { status: 'ok' };
     }
 
-    return { list, add, remove, reorder };
+    return { list, add, update, remove, reorder };
   }
 
   // ---------------------------------------------------------------------------
@@ -456,6 +471,12 @@
   background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:.7;
 }
 .ps-delete:hover,.ps-delete:focus-visible{opacity:1;background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary);}
+.ps-edit{
+  display:inline-flex;flex:none;align-items:center;justify-content:center;
+  width:28px;margin:2px 0;padding:0;border:0;border-radius:8px;
+  background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:.7;
+}
+.ps-edit:hover,.ps-edit:focus-visible{opacity:1;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-state-business-primary);}
 .ps-confirm{display:flex;flex:none;align-items:center;gap:4px;padding:3px 4px 3px 0;}
 .ps-btn{
   display:inline-flex;align-items:center;justify-content:center;gap:5px;
@@ -521,6 +542,14 @@
       }));
   }
 
+  function PencilIcon() {
+    return h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true },
+      h('path', {
+        d: 'M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z',
+        stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      }));
+  }
+
   function CloseIcon() {
     return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true },
       h('path', { d: 'm4 4 8 8M12 4l-8 8', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round' }));
@@ -562,10 +591,16 @@
     // --- Library data (owned by the Host; refreshed on open/focus/visibility) ---
     const [snapshot, setSnapshot] = React.useState({ items: [], error: null });
 
-    // --- Panel visibility and transient UI state (all reset by `close`) ---
+    // --- Panel visibility and transient UI state ---
+    // `close()` hides the panel and clears transient interaction state, but it
+    // preserves the in-progress form (formOpen/draft/editingId) so an accidental
+    // Esc, outside click or trigger toggle does not lose unsaved text. The form
+    // is reset explicitly by save or cancel through `resetForm()`.
     const [open, setOpen] = React.useState(false);
     const [formOpen, setFormOpen] = React.useState(false);
     const [draft, setDraft] = React.useState('');
+    // When non-null, the footer form edits this existing prompt instead of adding.
+    const [editingId, setEditingId] = React.useState(null);
     const [error, setError] = React.useState(null);
     // Id of the prompt whose delete button needs a second click to confirm.
     const [confirmId, setConfirmId] = React.useState(null);
@@ -604,14 +639,23 @@
 
     const close = React.useCallback((restoreFocus) => {
       setOpen(false);
-      setFormOpen(false);
+      // Preserve formOpen/draft/editingId: hiding the panel must not discard an
+      // in-progress add or edit. resetForm() clears them on save or cancel.
       setConfirmId(null);
       setError(null);
-      setDraft('');
       dragRef.current = null;
       setDragId(null);
       setDropTarget(null);
       if (restoreFocus && triggerRef.current) triggerRef.current.focus();
+    }, []);
+
+    // Explicitly leave the add/edit form and discard its draft. Unlike close(),
+    // this is the only path that clears formOpen/draft/editingId.
+    const resetForm = React.useCallback(() => {
+      setFormOpen(false);
+      setDraft('');
+      setEditingId(null);
+      setError(null);
     }, []);
 
     React.useEffect(() => {
@@ -813,18 +857,25 @@
     const handleSave = React.useCallback(async () => {
       if (saving) return;
       setSaving(true);
-      const result = await store.add(draft);
+      const result = editingId
+        ? await store.update(editingId, draft)
+        : await store.add(draft);
       setSaving(false);
       if (!mountedRef.current) return;
       if (result.status !== 'ok') {
         setError(errorText(result.code, t));
         return;
       }
-      setDraft('');
-      setFormOpen(false);
-      setError(null);
+      resetForm();
       await refresh();
-    }, [saving, store, draft, t, refresh]);
+    }, [saving, store, draft, editingId, t, refresh, resetForm]);
+
+    const handleEdit = React.useCallback((item) => {
+      setEditingId(item.id);
+      setDraft(item.text);
+      setFormOpen(true);
+      setError(null);
+    }, []);
 
     const handleDelete = React.useCallback(async (id) => {
       if (deleting) return;
@@ -1002,40 +1053,45 @@
                       onClick: () => setConfirmId(null),
                     }, t('cancel')),
                   )
-                  : h('button', {
-                    type: 'button', className: 'ps-delete',
-                    'aria-label': label ? t('delete') + ': ' + label : t('delete'),
-                    title: t('delete'), onClick: () => setConfirmId(item.id),
-                  }, TrashIcon()),
+                  : h(React.Fragment, null,
+                    h('button', {
+                      type: 'button', className: 'ps-edit',
+                      'aria-label': label ? t('edit') + ': ' + label : t('edit'),
+                      title: t('edit'), onClick: () => handleEdit(item),
+                    }, PencilIcon()),
+                    h('button', {
+                      type: 'button', className: 'ps-delete',
+                      'aria-label': label ? t('delete') + ': ' + label : t('delete'),
+                      title: t('delete'), onClick: () => setConfirmId(item.id),
+                    }, TrashIcon()),
+                  ),
               );
             })),
         ),
         h('div', { className: 'ps-footer' },
           formOpen
-            ? h('div', { className: 'ps-form', 'aria-label': t('addTitle') },
+            ? h('div', { className: 'ps-form', 'aria-label': editingId ? t('editTitle') : t('addTitle') },
               h('textarea', {
                 ref: textareaRef, className: 'ps-textarea', value: draft,
-                placeholder: t('placeholder'), 'aria-label': t('addTitle'),
+                placeholder: t('placeholder'), 'aria-label': editingId ? t('editTitle') : t('addTitle'),
                 onChange: (event) => setDraft(event.target.value),
                 onKeyDown: onTextareaKeyDown,
               }),
               h('div', { className: 'ps-form-row' },
                 h('span', { className: 'ps-hint' }, '⌘/Ctrl + Enter'),
-                h('button', { type: 'button', className: 'ps-btn', onClick: () => {
-                  setFormOpen(false); setError(null); setDraft('');
-                } }, t('cancel')),
+                h('button', { type: 'button', className: 'ps-btn', onClick: resetForm }, t('cancel')),
                 h('button', {
                   type: 'button', className: 'ps-btn ps-btn-primary',
                   disabled: saving,
                   onClick: handleSave,
-                }, t('save')),
+                }, editingId ? t('saveChanges') : t('save')),
               ),
             )
             : h('button', {
               type: 'button', className: 'ps-btn ps-add',
               disabled: Boolean(snapshot.error),
               onClick: () => {
-                setFormOpen(true); setError(null);
+                setEditingId(null); setDraft(''); setFormOpen(true); setError(null);
               },
             }, PlusIcon(), t('add')),
           items.length > 0 ? h('div', { className: 'ps-footnote' }, t('shortcutHint')) : null,
@@ -1061,7 +1117,7 @@
           if (open) close(false);
           else {
             setOpen(true);
-            setFormOpen(false);
+            // Keep an in-progress add/edit form and draft across close/reopen.
             setConfirmId(null);
             setError(null);
           }

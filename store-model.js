@@ -125,6 +125,25 @@ export function createPromptLogic(table) {
     return { item };
   }
 
+  /**
+   * Edit an existing prompt's text in place, preserving id, createdAt and
+   * order. The new text follows the same validation as `add`; duplicate
+   * detection excludes the record being edited, so saving its unchanged text
+   * is not a conflict.
+   */
+  async function update(id, text) {
+    if (normalizeId(id) !== id) return { error: 'notFound' };
+    const current = list();
+    const existing = current.find(item => item.id === id);
+    if (!existing) return { error: 'notFound' };
+    if (typeof text !== 'string' || text.trim().length === 0) return { error: 'empty' };
+    if (codePointLength(text) > MAX_LENGTH) return { error: 'tooLong' };
+    if (current.some(item => item.id !== id && item.text === text)) return { error: 'duplicate' };
+    const updated = { ...existing, text };
+    await table.put(id, updated);
+    return { item: updated };
+  }
+
   async function remove(id) {
     if (normalizeId(id) !== id) return { error: 'notFound' };
     const removed = await table.delete(id);
@@ -192,5 +211,5 @@ export function createPromptLogic(table) {
     return { items: list() };
   }
 
-  return { list, add, remove, reorder, importItems };
+  return { list, add, update, remove, reorder, importItems };
 }

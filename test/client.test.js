@@ -39,6 +39,16 @@ function createFakeRemote(initial = []) {
       items.push(item);
       return { ok: true, value: { item } };
     },
+    async updatePrompt(id, text) {
+      const index = items.findIndex(item => item.id === id);
+      if (index === -1) return { ok: true, value: { error: 'notFound' } };
+      if (items.some(item => item.id !== id && item.text === text)) {
+        return { ok: true, value: { error: 'duplicate' } };
+      }
+      items[index] = { ...items[index], text };
+      return { ok: true, value: { item: items[index] } };
+    },
+
     async deletePrompt(id) {
       const index = items.findIndex(item => item.id === id);
       if (index === -1) return { ok: true, value: { error: 'notFound' } };
@@ -64,7 +74,7 @@ test('remoteContribution matches the Host Typert descriptors and uses strict cod
   assert.equal(remoteContribution.package, 'dsh-promptslot');
   assert.deepEqual(
     JSON.parse(JSON.stringify(remoteContribution.descriptors.map(d => d.method))),
-    ['list', 'add', 'deletePrompt', 'reorder', 'importItems'],
+    ['list', 'add', 'updatePrompt', 'deletePrompt', 'reorder', 'importItems'],
   );
   for (const descriptor of remoteContribution.descriptors) {
     assert.equal(descriptor.namespace, 'promptSlot');
@@ -101,7 +111,7 @@ test('remote method names avoid the Client gateway namespace reserved names', ()
     ...clientContribution.descriptors.map(d => d.method),
     ...hostContribution.invocations.map(d => d.method),
   ]);
-  assert.deepEqual([...methods].sort(), ['add', 'deletePrompt', 'importItems', 'list', 'reorder']);
+  assert.deepEqual([...methods].sort(), ['add', 'deletePrompt', 'importItems', 'list', 'reorder', 'updatePrompt']);
   for (const method of methods) {
     assert.equal(GATEWAY_RESERVED_NAMES.includes(method), false, `${method} collides with the namespace service`);
   }
@@ -128,6 +138,29 @@ test('createRemotePromptStore maps RemoteResult and business errors', async () =
   assert.equal((await store.reorder(['b', added.item.id])).status, 'ok');
   assert.deepEqual((await store.list()).items.map(item => item.id), ['b', added.item.id]);
   assert.equal((await store.reorder(['b'])).code, 'invalid-order');
+});
+
+test('createRemotePromptStore updates a prompt and maps business errors', async () => {
+  const remote = createFakeRemote([
+    { id: 'a', text: 'alpha', createdAt: 1, order: 0 },
+    { id: 'b', text: 'beta', createdAt: 2, order: 1 },
+  ]);
+  const { createRemotePromptStore } = loadClient(createMemoryStorage());
+  const store = createRemotePromptStore(Promise.resolve(remote));
+
+  const updated = await store.update('a', 'alpha v2');
+  assert.equal(updated.status, 'ok');
+  assert.equal(updated.item.text, 'alpha v2');
+  assert.deepEqual((await store.list()).items.map(item => item.text), ['alpha v2', 'beta']);
+
+  assert.equal((await store.update('a', 'beta')).code, 'duplicate');
+  const unchanged = await store.update('a', 'alpha v2');
+  assert.equal(unchanged.status, 'ok');
+
+  assert.equal((await store.update('missing', 'x')).code, 'notFound');
+
+  const broken = createRemotePromptStore(Promise.resolve(null));
+  assert.equal((await broken.update('a', 'x')).code, 'remote-unavailable');
 });
 
 test('createRemotePromptStore reports unavailable service instead of throwing', async () => {

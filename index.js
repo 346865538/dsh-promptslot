@@ -42,6 +42,9 @@ export function apply(ctx) {
       async add(text) {
         return (await ready).add(text);
       },
+      async updatePrompt(id, text) {
+        return (await ready).update(id, text);
+      },
       async deletePrompt(id) {
         return (await ready).remove(id);
       },

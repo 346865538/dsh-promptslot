@@ -2,7 +2,7 @@
  * Typert Remote descriptors for the `promptSlot` Host service.
  *
  * The Client mounts the same descriptors with `ctx.remote.$mount()`, so both
- * sides share one wire contract: `promptSlot/{list,add,deletePrompt,reorder,importItems}`.
+ * sides share one wire contract: `promptSlot/{list,add,updatePrompt,deletePrompt,reorder,importItems}`.
  *
  * The wire name is `deletePrompt`, not `remove`: the Client gateway's namespace
  * service has its own `remove(kind, method, token)` method, and `$mount` rejects
@@ -80,6 +80,7 @@ export const hostContribution = {
   invocations: [
     descriptor('list', [], C_ITEMS),
     descriptor('add', [parameter('text', C_STRING)], C_RESULT),
+    descriptor('updatePrompt', [parameter('id', C_STRING), parameter('text', C_STRING)], C_RESULT),
     descriptor('deletePrompt', [parameter('id', C_STRING)], C_RESULT),
     descriptor('reorder', [parameter('ids', C_ENTRIES)], C_RESULT),
     descriptor('importItems', [parameter('entries', C_ENTRIES)], C_ITEMS),

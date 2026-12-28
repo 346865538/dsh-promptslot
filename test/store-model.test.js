@@ -61,6 +61,41 @@ test('add enforces the item limit and remove frees a slot', async () => {
   assert.equal((await logic.add('now fits')).error, undefined);
 });
 
+test('update changes text in place, preserving id/createdAt/order', async () => {
+  const logic = createPromptLogic(createTable());
+  const a = await logic.add('alpha', { createdAt: 10 });
+  const b = await logic.add('beta', { createdAt: 20 });
+  const result = await logic.update(a.item.id, 'alpha edited');
+  assert.equal(result.error, undefined);
+  assert.equal(result.item.id, a.item.id);
+  assert.equal(result.item.createdAt, 10);
+  assert.equal(result.item.order, a.item.order);
+  assert.deepEqual(plain(logic.list().map(item => item.text)), ['alpha edited', 'beta']);
+  const [first] = logic.list();
+  assert.equal(first.id, a.item.id);
+  assert.equal(first.order, 0);
+  assert.equal(first.createdAt, 10);
+});
+
+test('update rejects invalid text, duplicates of others, and missing ids', async () => {
+  const logic = createPromptLogic(createTable());
+  const a = await logic.add('alpha', { createdAt: 1 });
+  await logic.add('beta', { createdAt: 2 });
+
+  assert.equal((await logic.update(a.item.id, '')).error, 'empty');
+  assert.equal((await logic.update(a.item.id, '   ')).error, 'empty');
+  assert.equal((await logic.update(a.item.id, 123)).error, 'empty');
+  assert.equal((await logic.update(a.item.id, 'x'.repeat(MAX_LENGTH + 1))).error, 'tooLong');
+  assert.equal((await logic.update(a.item.id, 'beta')).error, 'duplicate');
+  // Saving the record's own unchanged text is not a duplicate.
+  assert.equal((await logic.update(a.item.id, 'alpha')).error, undefined);
+  assert.equal((await logic.update('does-not-exist', 'x')).error, 'notFound');
+  assert.equal((await logic.update('bad/id!', 'x')).error, 'notFound');
+
+  // Failed validation never mutates the stored text.
+  assert.deepEqual(plain(logic.list().map(item => item.text)), ['alpha', 'beta']);
+});
+
 test('reorder persists display order and new prompts append to the end', async () => {
   const logic = createPromptLogic(createTable());
   const a = await logic.add('a', { createdAt: 1 });
