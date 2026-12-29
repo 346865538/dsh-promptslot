@@ -22,9 +22,6 @@
     "docs",
     "icon.svg"
   ],
-  "engines": {
-    "dsh": "^0.3.0-rc.4"
-  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
