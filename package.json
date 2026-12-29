@@ -1,6 +1,6 @@
 {
   "name": "dsh-promptslot",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "description": "Save reusable prompts behind a prompt chip in the composer tool row and insert them into the current draft.",
   "repository": "https://github.com/346865538/dsh-promptslot",
